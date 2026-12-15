@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import grass.script as gs
+import grass.script.array as garray
 from grass.tools import Tools
 
 DATA = pathlib.Path(__file__).parent / "data"
@@ -40,3 +41,29 @@ def test_matches_reference(session, mode):
     )
 
     assert np.allclose(actual, reference, rtol=0, atol=1e-6, equal_nan=True)
+
+
+def test_uncertainty_matches_cells(session):
+    """Uncertainty is 0 for kept cells, 0 to 1 for filled ones, null elsewhere"""
+    tools = Tools(session=session)
+
+    tools.r_fill_stats(
+        input="ascii",
+        output="filled",
+        uncertainty="uncertainty",
+        flags="k",
+        distance=1,
+        mode="wmean",
+        power=2,
+        cells=2,
+    )
+    input_values = garray.array("ascii", null=np.nan, dtype=np.float64, env=session.env)
+    filled = garray.array("filled", null=np.nan, env=session.env)
+    uncertainty = garray.array("uncertainty", null=np.nan, env=session.env)
+
+    kept = ~np.isnan(input_values)
+    gaps_filled = np.isnan(input_values) & ~np.isnan(filled)
+    assert gaps_filled.any()
+    assert np.all(uncertainty[kept] == 0)
+    assert np.all((uncertainty[gaps_filled] >= 0) & (uncertainty[gaps_filled] <= 1))
+    assert np.array_equal(np.isnan(uncertainty), np.isnan(filled))

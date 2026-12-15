@@ -592,7 +592,8 @@ void interpolate_row(unsigned long row_index, unsigned long cols, double min,
         }
         /* advance cell pointers by one cell size */
         cell_output += CELL_OUT_SIZE;
-        err_output++;
+        if (write_err)
+            err_output++;
     }
 }
 
